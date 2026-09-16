@@ -45,6 +45,7 @@ while [[ $# -gt 0 ]]; do
             echo "Tests:"
             echo "  test-plugin-loading.sh  Verify plugin installation and structure"
             echo "  test-bootstrap-caching.sh  Verify bootstrap content caching"
+            echo "  test-skill-registration.sh  Verify V2 skill registration contract (2.0.4 path field)"
             echo "  test-tools.sh           Test use_skill and find_skills tools (integration)"
             echo "  test-priority.sh        Test skill priority resolution (integration)"
             exit 0
@@ -63,6 +64,7 @@ tests=(
     "test-bootstrap-caching.sh"
     "test-role-routing.sh"
     "test-execution-handoff.sh"
+    "test-skill-registration.sh"
 )
 
 # Integration tests (require OpenCode)

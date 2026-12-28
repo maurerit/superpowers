@@ -4,7 +4,7 @@ Complete guide for using Superpowers with [OpenCode.ai](https://opencode.ai).
 
 ## Installation
 
-Installation differs between OpenCode V1 (`opencode`) and V2 (`opencode2`).
+Installation differs between OpenCode V1 and V2 (`opencode`).
 Install Superpowers separately for each version if you use both.
 
 ### OpenCode V1 (`opencode`)
@@ -59,45 +59,30 @@ provider uses different implementation and review tiers.
 
 OpenCode uses its own plugin install. If you also use Claude Code, Codex, or
 another harness, install Superpowers separately for each one.
-### OpenCode V2 (`opencode2`)
+### OpenCode V2 (`opencode`)
 
-V2 does not support `git+https://` plugin installation. Use a local clone with
-a path reference instead.
+V2 supports git-backed packages in the `plugins` field. Pin a known-compatible
+commit when installing from a fork.
 
-1. Clone the repository:
-
-```bash
-git clone https://github.com/obra/superpowers.git ~/superpowers
-```
-
-2. Add the plugin using the `plugin` field (singular) with an absolute path:
+Add the package to `opencode.json`:
 
 ```jsonc
 {
   "$schema": "https://opencode.ai/config.json",
-  "plugin": [
-    "/home/your-username/superpowers/.opencode/plugins/superpowers.js"
+  "plugins": [
+    "superpowers@git+https://github.com/obra/superpowers.git"
   ]
 }
 ```
 
-> **Note:** V2 does not expand `~` in local plugin paths. Use an absolute path
-> or a relative path (`./` or `../`) resolved from the config file directory.
-
-3. Restart and verify:
-
-```bash
-opencode2 service restart
-```
-
-Ask: "Tell me about your superpowers"
+Use `/reload` after saving the config, then ask: "Tell me about your superpowers".
+For a local checkout, use its directory as a `plugins` entry instead.
 
 ### Running V1 and V2 Side by Side
 
-V1 (`opencode`) and V2 (`opencode2`) share the same default config directory
-(`~/.config/opencode/`). Since V2 normalizes V1's `plugin` field into its own
-loading pipeline, putting a `git+https://` spec (which V2 cannot install) in
-the shared config causes V2 to silently fail loading it.
+V1 and V2 share `~/.config/opencode/`. V2 still accepts the V1 `plugin` field,
+but use `plugins` for V2 configuration. The default export supports V2 while
+the named export continues to support V1.
 
 To use different plugin sources for each version, point V2 at a separate
 config directory via the `OPENCODE_CONFIG_DIR` environment variable:
@@ -110,7 +95,7 @@ export OPENCODE_CONFIG_DIR="$HOME/.config/opencode2"
 Then maintain two config files:
 
 - `~/.config/opencode/opencode.json` — V1 config, using `git+https://` sources
-- `~/.config/opencode2/opencode.json` — V2 config, using local path sources
+- `~/.config/opencode2/opencode.json` — V2 config, using `plugins` sources
 
 Both versions can now run independently without interfering with each other.
 
@@ -191,11 +176,11 @@ To pin a specific version, use a branch or tag:
 }
 ```
 
-### V2 (`opencode2`)
+### V2 (`opencode`)
 
 ```bash
 cd ~/superpowers && git pull
-opencode2 service restart
+# Use /reload in OpenCode
 ```
 
 ## How It Works
@@ -226,23 +211,23 @@ Skills speak in actions rather than naming any one runtime's tools. The bootstra
 - "Search file contents" / "find files by name" → `grep`, `glob`
 - "Fetch a URL" → `webfetch`
 
-**V2 (`opencode2` beta):**
+**V2 (`opencode`):**
 
-- "Create a todo" → V2 has no todo tool of any kind; the mapping tells the model to track the plan in a markdown file (or the harness's plan facility) instead
+- "Create a todo" → use an available todo or plan tool; otherwise track the plan in markdown
 - `Subagent (general-purpose):` template → OpenCode's `subagent` tool with `agent: "general"` (or `"explore"`); pass `sessionID` to continue a previous subagent
 - "Invoke a skill" → OpenCode's native `skill` tool with the bare skill id (`superpowers:brainstorming` → `id: "brainstorming"`)
 - "Read a file" → `read`
 - "Create / overwrite a file" → `write`
-- "Edit a file" → `edit` for targeted changes, or `patch` with `patchText` (same patch format as V1's `apply_patch`) when a skill speaks in patch format
-- "Delete a file" → `patch` (via `patchText`) or a `shell` `rm`
+- "Edit a file" → `edit` for targeted changes, or `patch` with its native input format
+- "Delete a file" → `patch` or `shell`
 - "Run a shell command" → `shell` (`command`, `workdir`, `timeout`, `background`)
 - "Search file contents" / "find files by name" → `grep`, `glob`
 - "Fetch a URL" → `webfetch`
 - "Search the web" → `websearch`
 
-In short, V2 renamed `task` → `subagent` (the agent name moved from `subagent_type` to `agent`, and continuation happens by re-invoking with `sessionID`), `apply_patch` → `patch`, and `bash` → `shell`, and it dropped the todo tool entirely; `read`, `write`, `edit`, `grep`, `glob`, `webfetch`, `websearch`, and `skill` keep their V1 names (`write`/`edit`/`websearch` replace V1's `apply_patch`-only path, `apply_patch`-only mutation habits, and V1's lack of a search tool respectively).
+V2 uses `subagent`, `patch`, and `shell` in place of V1's `task`, `apply_patch`, and `bash`; check the tool catalog for optional todo/plan tools.
 
-(V1 list verified against the installed OpenCode 1.18.x CLI's tool inventory; V2 list verified against the 2.0.3 tool catalog served by a live v2.0.3 service via `/api/plugin`.)
+(V1 list checked against OpenCode 1.18.x; V2 availability varies by release and client.)
 
 ## Troubleshooting
 
@@ -257,7 +242,7 @@ opencode run --print-logs "hello" 2>&1 | grep -i superpowers
 **V2:** Check the server log:
 
 ```
-opencode2 service status
+opencode service status
 ```
 
 Then inspect `~/.local/share/opencode/log/opencode.log`, filtering for `role=server`.
@@ -281,7 +266,7 @@ Then use the installed package path in `opencode.json`:
 
 ```json
 {
-  "plugin": ["~/.config/opencode/node_modules/superpowers"]
+  "plugins": ["/home/your-username/.config/opencode/node_modules/superpowers"]
 }
 ```
 
@@ -300,5 +285,5 @@ Then use the installed package path in `opencode.json`:
 
 - Report issues: https://github.com/obra/superpowers/issues
 - Main documentation: https://github.com/obra/superpowers
-- OpenCode V2 docs: https://opencode.ai/v2/docs/
-- OpenCode V1 docs: https://opencode.ai/docs/
+- OpenCode V2 docs: https://opencode.ai/docs/
+- OpenCode V1 docs: https://opencode.ai/v1/docs/

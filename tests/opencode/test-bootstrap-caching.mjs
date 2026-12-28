@@ -64,8 +64,8 @@ const result = {
   v2BootstrapParts: v2Result.bootstrapParts,
   mapsV2SubagentTool: v2Result.text.includes('`subagent` with `agent: "general"`'),
   mapsV2SessionIDContinuation: v2Result.text.includes('`sessionID` to continue a previous subagent'),
-  mapsV2NoTodoTool: v2Result.text.includes('no todo tool'),
-  mapsV2MutationToPatch: v2Result.text.includes('`patch` with `patchText`'),
+  mapsV2TodoFallback: v2Result.text.includes('available todo or plan tool'),
+  mapsV2MutationToPatch: v2Result.text.includes('`patch` with its native input format'),
   mapsV2Shell: v2Result.text.includes('`shell`'),
   staleV1ToolsInV2: v2Result.text.includes('`apply_patch`') || v2Result.text.includes('`todowrite`') || v2Result.text.includes('`subagent_type`'),
 };
@@ -183,10 +183,10 @@ function assertMappingConstants(mod) {
   for (const needle of [
     '`subagent` with `agent: "general"`',
     '`sessionID` to continue a previous subagent',
-    'no todo tool',
+    'available todo or plan tool',
     '`write`',
     '`edit`',
-    '`patch` with `patchText`',
+    '`patch` with its native input format',
     '`shell`',
     '`read`',
     '`grep`, `glob`',
@@ -274,11 +274,11 @@ function assertV2Bootstrap(result) {
   if (!result.mapsV2SessionIDContinuation) {
     failures.push('expected V2 bootstrap to teach sessionID continuation for subagents');
   }
-  if (!result.mapsV2NoTodoTool) {
-    failures.push('expected V2 bootstrap to state that V2 has no todo tool');
+  if (!result.mapsV2TodoFallback) {
+    failures.push('expected V2 bootstrap to use an available todo or plan tool');
   }
   if (!result.mapsV2MutationToPatch) {
-    failures.push('expected V2 bootstrap to map file mutation to patch with patchText');
+    failures.push('expected V2 bootstrap to map file mutation to patch with its native input');
   }
   if (!result.mapsV2Shell) {
     failures.push('expected V2 bootstrap to map shell commands to the shell tool');

@@ -210,4 +210,26 @@ const empty = { sessionID: 'empty', messages: [] };
 await compactedRoot.invoke(empty);
 assert.deepEqual(empty.messages, []);
 
+// OpenCode 2.6.x uses Session.Message.User { type, text }, rather than
+// the earlier model-context { role, content } representation.
+const currentV2 = await makeHarness('v2', (id) => ({ id }));
+const currentEvent = {
+  sessionID: 'current-v2',
+  messages: [{ type: 'user', text: 'Is EXTREMELY_IMPORTANT already injected?' }],
+};
+await currentV2.invoke(currentEvent);
+assert.ok(currentEvent.messages[0].text.startsWith(marker));
+assert.ok(currentEvent.messages[0].text.endsWith('Is EXTREMELY_IMPORTANT already injected?'));
+const injected = currentEvent.messages[0].text;
+await currentV2.invoke(currentEvent);
+assert.equal(currentEvent.messages[0].text, injected);
+
+const currentCompacted = {
+  sessionID: 'current-v2',
+  messages: [{ type: 'assistant', content: [{ type: 'compaction', encrypted: 'opaque' }] }],
+};
+await currentV2.invoke(currentCompacted);
+assert.equal(currentCompacted.messages[1].type, 'user');
+assert.ok(currentCompacted.messages[1].text.startsWith(marker));
+
 console.log('Session classification, recovery and cache lifetime passed');

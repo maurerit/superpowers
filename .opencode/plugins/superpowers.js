@@ -88,19 +88,16 @@ When skills request actions, substitute OpenCode equivalents:
 
 Use OpenCode's native \`skill\` tool to list and load skills.`;
 
-// V2 built-ins: no todo tool at all; task → subagent (agent name in 'agent',
-// continuation via sessionID); apply_patch → patch (patchText, same patch
-// format); bash → shell. read, write, edit, grep, glob, webfetch, websearch,
-// and skill all exist under those names (verified against the 2.0.3 tool
-// catalog served by /api/plugin).
+// V2 tools vary by release and client. Prefer an available todo/plan tool
+// and use the patch tool's native input format rather than assuming V1 names.
 export const V2_MAPPING = `**Tool Mapping for OpenCode:**
 When skills request actions, substitute OpenCode equivalents:
-- Create or update todos → OpenCode v2 has no todo tool; track the plan in a markdown file (or the harness's plan facility) instead
+- Create or update todos → use an available todo or plan tool; otherwise track the plan in markdown
 - \`Subagent (general-purpose):\` → \`subagent\` with \`agent: "general"\` (give it \`description\` and \`prompt\`, optionally \`background\`; pass \`sessionID\` to continue a previous subagent)
 - Invoke a skill → OpenCode's native \`skill\` tool. Skill ids are bare names, so drop the \`superpowers:\` prefix skills use when they name each other (\`superpowers:brainstorming\` → \`skill\` with \`id: "brainstorming"\`)
 - Read files → \`read\`
 - Create or overwrite a file → \`write\`
-- Edit files → \`edit\` for targeted changes, or \`patch\` with \`patchText\` (same patch format) when a skill speaks in patch format or deletes files
+- Edit files → \`edit\` for targeted changes, or \`patch\` with its native input format when a skill speaks in patch format or deletes files
 - Run shell commands → \`shell\` (\`command\`, \`workdir\`, \`timeout\`, \`background\`)
 - Search files → \`grep\`, \`glob\`
 - Fetch a URL → \`webfetch\`
@@ -359,9 +356,13 @@ async function setup(ctx) {
     try {
       const bootstrap = getBootstrapContent(V2_MAPPING);
       if (!bootstrap || !event.messages || !event.messages.length) return;
-      const firstUser = event.messages.find(m => m.role === 'user');
-      if (firstUser && (!firstUser.content || !firstUser.content.length)) return;
-      if (firstUser?.content.some(p => p.type === 'text' && p.text && p.text.startsWith(BOOTSTRAP_MARKER))) return;
+      const firstUser = event.messages.find(m => m.type === 'user' || m.role === 'user');
+      if (firstUser?.type === 'user') {
+        if (firstUser.text.startsWith(BOOTSTRAP_MARKER)) return;
+      } else if (firstUser) {
+        if (!firstUser.content?.length) return;
+        if (firstUser.content.some(p => p.type === 'text' && p.text && p.text.startsWith(BOOTSTRAP_MARKER))) return;
+      }
 
       // #2160: the request event carries the sessionID directly. Skip the
       // controller bootstrap when this prompt belongs to a task subagent
@@ -373,10 +374,15 @@ async function setup(ctx) {
 
       // Native compaction can leave only an opaque checkpoint. Keep it
       // intact and append the transient bootstrap as a user message.
-      if (firstUser) {
+      if (firstUser?.type === 'user') {
+        firstUser.text = `${bootstrap}\n\n${firstUser.text}`;
+      } else if (firstUser) {
         firstUser.content.unshift({ type: 'text', text: bootstrap });
       } else {
-        event.messages.push({ role: 'user', content: [{ type: 'text', text: bootstrap }] });
+        const currentV2 = event.messages.some(m => typeof m.type === 'string');
+        event.messages.push(currentV2
+          ? { type: 'user', text: bootstrap }
+          : { role: 'user', content: [{ type: 'text', text: bootstrap }] });
       }
     } catch (err) {
       // Never let hook callback errors break the request pipeline.

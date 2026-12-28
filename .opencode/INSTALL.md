@@ -22,56 +22,37 @@ Verify by asking: "Tell me about your superpowers"
 OpenCode uses its own plugin install. If you also use Claude Code, Codex, or
 another harness, install Superpowers separately for each one.
 
-## OpenCode V2 (`opencode2`) Installation
+## OpenCode V2 (`opencode`) Installation
 
-V2 does not support `git+https://` plugin installation. Use a local clone
-with a path reference instead.
+V2 supports git-backed packages in the `plugins` field. Pin a known-compatible
+commit when installing from a fork.
 
-### Steps
-
-1. Clone the repository:
-
-```bash
-git clone https://github.com/obra/superpowers.git ~/superpowers
-```
-
-2. Add the plugin to your `opencode.json` (global or project-level).
-   Use the `plugin` field (singular) with an absolute path:
+Add the package to `opencode.json` (global or project-level):
 
 ```jsonc
 {
   "$schema": "https://opencode.ai/config.json",
-  "plugin": [
-    "/home/your-username/superpowers/.opencode/plugins/superpowers.js"
+  "plugins": [
+    "superpowers@git+https://github.com/obra/superpowers.git"
   ]
 }
 ```
 
-> **Note:** V2 does not expand `~` in local plugin paths. Use an absolute
-> path or a relative path (`./` or `../`) resolved from the config file
-> directory.
-
-3. Restart OpenCode:
-
-```bash
-opencode2 service restart
-```
-
-4. Verify by asking: "Tell me about your superpowers"
+Use `/reload` after saving the config, then ask: "Tell me about your superpowers".
+For a local checkout, use its directory as a `plugins` entry instead.
 
 ### Updating
 
 ```bash
 cd ~/superpowers && git pull
-opencode2 service restart
 ```
+Then use `/reload` in OpenCode.
 
 ## Running V1 and V2 Side by Side
 
-V1 (`opencode`) and V2 (`opencode2`) share the same default config directory
-(`~/.config/opencode/`). Since V2 normalizes V1's `plugin` field into its own
-loading pipeline, putting a `git+https://` spec (which V2 cannot install) in
-the shared config causes V2 to silently fail loading it.
+V1 and V2 share `~/.config/opencode/`. V2 still accepts the V1 `plugin` field,
+but use `plugins` for V2 configuration. The default export supports V2 while
+the named export continues to support V1.
 
 To use different plugin sources for each version, point V2 at a separate
 config directory via the `OPENCODE_CONFIG_DIR` environment variable:
@@ -84,7 +65,7 @@ export OPENCODE_CONFIG_DIR="$HOME/.config/opencode2"
 Then maintain two config files:
 
 - `~/.config/opencode/opencode.json` — V1 config, using `git+https://` sources
-- `~/.config/opencode2/opencode.json` — V2 config, using local path sources
+- `~/.config/opencode2/opencode.json` — V2 config, using `plugins` sources
 
 Both versions can now run independently without interfering with each other.
 
@@ -131,11 +112,11 @@ To pin a specific version:
 }
 ```
 
-### V2 (`opencode2`)
+### V2 (`opencode`)
 
 ```bash
 cd ~/superpowers && git pull
-opencode2 service restart
+# Use /reload in OpenCode
 ```
 
 ## Troubleshooting
@@ -186,15 +167,15 @@ Skills speak in actions ("create a todo", "dispatch a subagent", "read a file").
 - "Search file contents" / "find files by name" → `grep`, `glob`
 - "Fetch a URL" → `webfetch`
 
-**V2 (`opencode2` beta):**
+**V2 (`opencode`):**
 
-- "Create a todo" → V2 has no todo tool; track the plan in a markdown file instead
+- "Create a todo" → use an available todo or plan tool; otherwise track the plan in markdown
 - `Subagent (general-purpose):` template → `subagent` tool with `agent: "general"` (or `"explore"`); pass `sessionID` to continue a previous subagent
 - "Invoke a skill" → OpenCode's native `skill` tool
 - "Read a file" → `read`
 - "Create / overwrite a file" → `write`
-- "Edit a file" → `edit` for targeted changes, or `patch` (same patch format, via `patchText`) when a skill speaks in patch format
-- "Delete a file" → `patch` (via `patchText`) or a `shell` `rm`
+- "Edit a file" → `edit` for targeted changes, or `patch` with its native input format
+- "Delete a file" → `patch` or `shell`
 - "Run a shell command" → `shell` (`command`, `workdir`, `timeout`, `background`)
 - "Search file contents" / "find files by name" → `grep`, `glob`
 - "Fetch a URL" → `webfetch`

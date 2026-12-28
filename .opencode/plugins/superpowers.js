@@ -137,3 +137,55 @@ ${toolMapping}
     }
   };
 };
+
+// OpenCode V2 uses a default definition rather than a named V1 plugin function.
+// Keep the V1 export above for existing installations.
+export default {
+  id: 'superpowers',
+  async setup(ctx) {
+    const skillsDir = path.resolve(__dirname, '../../skills');
+    const skills = fs.readdirSync(skillsDir, { withFileTypes: true })
+      .filter(entry => entry.isDirectory())
+      .map(entry => {
+        const skillPath = path.join(skillsDir, entry.name, 'SKILL.md');
+        if (!fs.existsSync(skillPath)) return null;
+        const { frontmatter, content } = extractAndStripFrontmatter(fs.readFileSync(skillPath, 'utf8'));
+        if (!frontmatter.name) return null;
+        return {
+          id: frontmatter.name,
+          name: frontmatter.name,
+          description: frontmatter.description,
+          path: skillPath,
+          content,
+        };
+      })
+      .filter(Boolean);
+
+    await ctx.skill.transform(editor => {
+      for (const skill of skills) editor.add(skill);
+    });
+
+    await ctx.session.hook('context', event => {
+      const bootstrap = getV2Bootstrap();
+      if (!bootstrap) return;
+      const firstUser = event.messages.find(message => message.type === 'user');
+      if (!firstUser || firstUser.text.includes('<EXTREMELY_IMPORTANT>')) return;
+      firstUser.text = `${bootstrap}\n\n${firstUser.text}`;
+    });
+  },
+};
+
+let v2Bootstrap;
+function getV2Bootstrap() {
+  if (v2Bootstrap !== undefined) return v2Bootstrap;
+  const skillPath = path.resolve(__dirname, '../../skills/using-superpowers/SKILL.md');
+  if (!fs.existsSync(skillPath)) return (v2Bootstrap = null);
+  const { content } = extractAndStripFrontmatter(fs.readFileSync(skillPath, 'utf8'));
+  return (v2Bootstrap = `<EXTREMELY_IMPORTANT>
+You have superpowers. The using-superpowers skill is already loaded; do not invoke it again.
+
+${content}
+
+Use OpenCode's native skill tool to load other skills.
+</EXTREMELY_IMPORTANT>`);
+}

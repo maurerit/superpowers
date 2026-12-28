@@ -4,7 +4,7 @@
 
 - [OpenCode.ai](https://opencode.ai) installed
 
-## Installation
+## OpenCode V1 (`opencode`) Installation
 
 Add superpowers to the `plugin` array in your `opencode.json` (global or project-level):
 
@@ -21,6 +21,53 @@ Verify by asking: "Tell me about your superpowers"
 
 OpenCode uses its own plugin install. If you also use Claude Code, Codex, or
 another harness, install Superpowers separately for each one.
+
+## OpenCode V2 (`opencode`) Installation
+
+V2 supports git-backed packages in the `plugins` field. Pin a known-compatible
+commit when installing from a fork.
+
+Add the package to `opencode.json` (global or project-level):
+
+```jsonc
+{
+  "$schema": "https://opencode.ai/config.json",
+  "plugins": [
+    "superpowers@git+https://github.com/obra/superpowers.git"
+  ]
+}
+```
+
+Use `/reload` after saving the config, then ask: "Tell me about your superpowers".
+For a local checkout, use its directory as a `plugins` entry instead.
+
+### Updating
+
+```bash
+cd ~/superpowers && git pull
+```
+Then use `/reload` in OpenCode.
+
+## Running V1 and V2 Side by Side
+
+V1 and V2 share `~/.config/opencode/`. V2 still accepts the V1 `plugin` field,
+but use `plugins` for V2 configuration. The default export supports V2 while
+the named export continues to support V1.
+
+To use different plugin sources for each version, point V2 at a separate
+config directory via the `OPENCODE_CONFIG_DIR` environment variable:
+
+```bash
+# In ~/.bashrc (or equivalent shell config)
+export OPENCODE_CONFIG_DIR="$HOME/.config/opencode2"
+```
+
+Then maintain two config files:
+
+- `~/.config/opencode/opencode.json` — V1 config, using `git+https://` sources
+- `~/.config/opencode2/opencode.json` — V2 config, using `plugins` sources
+
+Both versions can now run independently without interfering with each other.
 
 ## Migrating from the old symlink-based install
 
@@ -50,6 +97,8 @@ use skill tool to load brainstorming
 
 ## Updating
 
+### V1 (`opencode`)
+
 OpenCode installs Superpowers through a git-backed package spec. Some OpenCode
 and Bun versions pin that resolved git dependency in a lockfile or cache, so a
 restart may not pick up the newest Superpowers commit. If updates do not appear,
@@ -61,6 +110,13 @@ To pin a specific version:
 {
   "plugin": ["superpowers@git+https://github.com/obra/superpowers.git#v5.0.3"]
 }
+```
+
+### V2 (`opencode`)
+
+```bash
+cd ~/superpowers && git pull
+# Use /reload in OpenCode
 ```
 
 ## Troubleshooting
@@ -98,7 +154,9 @@ Then use the installed package path in `opencode.json`:
 
 ### Tool mapping
 
-Skills speak in actions ("create a todo", "dispatch a subagent", "read a file"). On OpenCode these resolve to:
+Skills speak in actions ("create a todo", "dispatch a subagent", "read a file"). The plugin injects a flavor-specific mapping — check your OpenCode version:
+
+**V1 (`opencode` 1.x):**
 
 - "Create a todo" / "mark complete in todo list" → `todowrite`
 - `Subagent (general-purpose):` template → `task` tool with `subagent_type: "general"` (or `"explore"` for codebase exploration)
@@ -108,6 +166,20 @@ Skills speak in actions ("create a todo", "dispatch a subagent", "read a file").
 - "Run a shell command" → `bash`
 - "Search file contents" / "find files by name" → `grep`, `glob`
 - "Fetch a URL" → `webfetch`
+
+**V2 (`opencode`):**
+
+- "Create a todo" → use an available todo or plan tool; otherwise track the plan in markdown
+- `Subagent (general-purpose):` template → `subagent` tool with `agent: "general"` (or `"explore"`); pass `sessionID` to continue a previous subagent
+- "Invoke a skill" → OpenCode's native `skill` tool
+- "Read a file" → `read`
+- "Create / overwrite a file" → `write`
+- "Edit a file" → `edit` for targeted changes, or `patch` with its native input format
+- "Delete a file" → `patch` or `shell`
+- "Run a shell command" → `shell` (`command`, `workdir`, `timeout`, `background`)
+- "Search file contents" / "find files by name" → `grep`, `glob`
+- "Fetch a URL" → `webfetch`
+- "Search the web" → `websearch`
 
 ## Getting Help
 
